@@ -1,0 +1,45 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --font-sans: "DM Sans";
+  --font-display: "Fraunces";
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  @apply min-h-screen bg-mist text-ink antialiased;
+  background-image:
+    radial-gradient(circle at top left, rgba(155, 201, 184, 0.35), transparent 32%),
+    radial-gradient(circle at right, rgba(214, 167, 72, 0.18), transparent 24%),
+    linear-gradient(180deg, #f6faf8 0%, #eef4f1 100%);
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background-image:
+    linear-gradient(rgba(23, 33, 43, 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(23, 33, 43, 0.03) 1px, transparent 1px);
+  background-size: 28px 28px;
+  mask-image: radial-gradient(circle at center, black 40%, transparent 80%);
+}
+
+a {
+  @apply text-pine transition-colors hover:text-ink;
+}
+
+::selection {
+  background: rgba(31, 111, 95, 0.2);
+}

@@ -1,0 +1,11 @@
+.git
+.next
+node_modules
+npm-debug.log
+playwright-report
+test-results
+coverage
+.env
+.env.local
+README.md
+PRD.md
