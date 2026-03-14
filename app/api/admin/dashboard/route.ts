@@ -1,5 +1,5 @@
 import { requireAdminUser } from "@/lib/auth/api-auth";
-import { adminSearchSchema } from "@/lib/validation/admin";
+import { adminListSchema } from "@/lib/validation/admin";
 import { fail, ok } from "@/lib/utils/api";
 import { adminService } from "@/modules/admin/admin.service";
 
@@ -10,11 +10,12 @@ export async function GET(request: Request) {
     await requireAdminUser();
 
     const { searchParams } = new URL(request.url);
-    const query = adminSearchSchema.parse({
-      q: searchParams.get("q") ?? undefined
+    const query = adminListSchema.parse({
+      q: searchParams.get("q") ?? undefined,
+      take: searchParams.get("take") ?? undefined
     });
 
-    return ok(await adminService.getDashboard(query.q));
+    return ok(await adminService.getDashboard(query.q, query.take));
   } catch (error) {
     return fail(error);
   }

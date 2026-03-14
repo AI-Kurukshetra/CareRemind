@@ -38,7 +38,7 @@ export async function POST(request: Request) {
     const { passwordHash, ...safeUser } = user;
 
     if (!contentType.includes("application/json")) {
-      return NextResponse.redirect(new URL("/", request.url));
+      return NextResponse.redirect(new URL("/dashboard", request.url), 303);
     }
 
     return ok(safeUser, { status: 201 });

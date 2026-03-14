@@ -6,7 +6,12 @@ export const medicineRepository = {
       where: { userId },
       orderBy: { createdAt: "desc" },
       include: {
-        schedules: true
+        schedules: {
+          orderBy: { createdAt: "asc" }
+        },
+        prescriptionImages: {
+          orderBy: { createdAt: "asc" }
+        }
       }
     });
   },
@@ -14,7 +19,12 @@ export const medicineRepository = {
     return prisma.medicine.findUnique({
       where: { id },
       include: {
-        schedules: true
+        schedules: {
+          orderBy: { createdAt: "asc" }
+        },
+        prescriptionImages: {
+          orderBy: { createdAt: "asc" }
+        }
       }
     });
   }

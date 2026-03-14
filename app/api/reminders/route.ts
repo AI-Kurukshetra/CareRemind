@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const user = await requireApiUser();
-    return ok(await reminderService.list(user.id));
+    return ok(await reminderService.listToday(user.id));
   } catch (error) {
     return fail(error);
   }

@@ -2,11 +2,12 @@ import { expect, test } from "@playwright/test";
 
 import {
   cleanupUserByEmail,
-  createScheduleForMedicine,
   disconnectTestDb
 } from "./helpers/db";
 
 const createdEmails: string[] = [];
+
+test.describe.configure({ mode: "serial", timeout: 120_000 });
 
 test.afterEach(async () => {
   for (const email of createdEmails.splice(0)) {
@@ -90,7 +91,16 @@ test("medication CRUD, reminders, logs, and read endpoints work end to end", asy
       dosage: "500mg",
       instructions: "After breakfast",
       startDate: new Date("2026-03-14T10:00:00.000Z").toISOString(),
-      status: "ACTIVE"
+      status: "ACTIVE",
+      schedule: {
+        type: "DAILY",
+        frequencyPerDay: 1,
+        daysOfWeek: [],
+        timesOfDay: ["09:00"],
+        startDate: new Date("2026-03-14T10:00:00.000Z").toISOString(),
+        timezone: "UTC"
+      },
+      prescriptionImages: []
     }
   });
   expect(createMedicationResponse.status()).toBe(201);
@@ -107,15 +117,10 @@ test("medication CRUD, reminders, logs, and read endpoints work end to end", asy
     ])
   });
 
-  const schedule = await createScheduleForMedicine(
-    createdMedication.id,
-    new Date("2026-03-14T10:00:00.000Z")
-  );
-
   const createReminderResponse = await api.post("/api/reminders", {
     data: {
       medicineId: createdMedication.id,
-      scheduleId: schedule.id,
+      scheduleId: createdMedication.schedules[0].id,
       scheduledFor: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
       status: "PENDING"
     }

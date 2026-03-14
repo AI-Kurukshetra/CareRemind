@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 
 import { cn } from "@/lib/utils/cn";
+import { getCurrentUser } from "@/lib/auth/session";
 import { Badge } from "@/components/ui/badge";
 
 const navItems = [
@@ -24,7 +25,7 @@ const navItems = [
   { href: "/admin" as Route, label: "Admin", icon: ShieldCheck }
 ];
 
-export function AppShell({
+export async function AppShell({
   currentPath,
   title,
   description,
@@ -37,6 +38,13 @@ export function AppShell({
   spotlight: string;
   children: ReactNode;
 }) {
+  const session = await getCurrentUser();
+  const canAccessAdmin =
+    session?.user.role === "ADMIN" || session?.user.role === "INSTITUTION";
+  const visibleNavItems = navItems.filter(
+    (item) => item.href !== "/admin" || canAccessAdmin
+  );
+
   return (
     <main className="mx-auto min-h-screen max-w-7xl px-4 pb-28 pt-4 sm:px-6 lg:grid lg:grid-cols-[280px_1fr] lg:gap-6 lg:px-6 lg:pb-6">
       <aside className="hidden lg:flex lg:flex-col">
@@ -60,7 +68,7 @@ export function AppShell({
             <p className="mt-2 text-sm leading-6 text-white/80">{spotlight}</p>
           </div>
           <nav className="mt-8 space-y-2">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = item.icon;
               const active = currentPath === item.href;
 
@@ -114,7 +122,7 @@ export function AppShell({
       </section>
       <nav className="fixed inset-x-4 bottom-4 z-20 rounded-[28px] border border-white/80 bg-white/90 p-2 shadow-panel backdrop-blur lg:hidden">
         <div className="grid grid-cols-4 gap-1">
-          {navItems.slice(0, 4).map((item) => {
+          {visibleNavItems.slice(0, 4).map((item) => {
             const Icon = item.icon;
             const active = currentPath === item.href;
 

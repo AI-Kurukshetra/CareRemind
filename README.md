@@ -52,6 +52,7 @@ For notifications and payments, also set:
 - `TWILIO_ACCOUNT_SID`
 - `TWILIO_AUTH_TOKEN`
 - `TWILIO_FROM_PHONE`
+- `EMAIL_PROVIDER`
 - `PUSH_PROVIDER`
 - `SMS_PROVIDER`
 - `PAYMENT_PROVIDER`

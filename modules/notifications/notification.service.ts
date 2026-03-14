@@ -82,6 +82,7 @@ async function sendSmsToUser(input: {
   title: string;
   body: string;
   caregiverId?: string;
+  senderUserId?: string;
 }) {
   if (!input.phone) {
     return false;
@@ -95,6 +96,7 @@ async function sendSmsToUser(input: {
 
     await notificationRepository.create({
       recipientUserId: input.userId,
+      senderUserId: input.senderUserId,
       caregiverId: input.caregiverId,
       reminderId: input.reminderId,
       channel: "SMS",
@@ -117,7 +119,7 @@ async function sendSmsToUser(input: {
       provider: "twilio",
       status: "FAILED",
       failedAt: new Date()
-    });
+      });
 
       console.error(error);
       return false;
@@ -125,6 +127,25 @@ async function sendSmsToUser(input: {
 }
 
 export const notificationService = {
+  async sendCaregiverInviteSms(input: {
+    phone: string;
+    patientName: string;
+    inviteeName: string;
+    inviteLink: string;
+  }) {
+    const body = `${input.patientName} invited ${input.inviteeName} to join CareRemind. Accept here: ${input.inviteLink}`;
+    const result = await sendSmsNotification({
+      to: input.phone,
+      body
+    });
+
+    return {
+      provider: result.provider,
+      providerMessageId: result.providerMessageId,
+      body
+    };
+  },
+
   async subscribeToPush(input: {
     userId: string;
     endpoint: string;
@@ -172,29 +193,32 @@ export const notificationService = {
     for (const reminder of reminders) {
       const payload = createReminderPayload(reminder);
 
-      const pushDeliveries = await sendPushToUser({
-        userId: reminder.patientId,
-        reminderId: reminder.id,
-        title: payload.title,
-        body: payload.body,
-        payload
-      });
-
-      const smsDelivered = await sendSmsToUser({
-        userId: reminder.patientId,
-        phone: reminder.patient.phone,
-        reminderId: reminder.id,
-        title: payload.title,
-        body: payload.body
-      });
+      const pushCount = reminder.schedule.pushEnabled
+        ? await sendPushToUser({
+            userId: reminder.patientId,
+            reminderId: reminder.id,
+            title: payload.title,
+            body: payload.body,
+            payload
+          })
+        : 0;
+      const smsDelivered = reminder.schedule.smsEnabled
+        ? await sendSmsToUser({
+            userId: reminder.patientId,
+            phone: reminder.patient.phone,
+            reminderId: reminder.id,
+            title: payload.title,
+            body: payload.body
+          })
+        : false;
 
       await prisma.reminderQueue.update({
         where: { id: reminder.id },
         data: {
-          status: pushDeliveries > 0 || smsDelivered ? "SENT" : "FAILED",
-          sentAt: pushDeliveries > 0 || smsDelivered ? new Date() : null,
+          status: pushCount > 0 || smsDelivered ? "SENT" : "FAILED",
+          sentAt: pushCount > 0 || smsDelivered ? new Date() : null,
           retryCount:
-            pushDeliveries > 0 || smsDelivered
+            pushCount > 0 || smsDelivered
               ? reminder.retryCount
               : reminder.retryCount + 1
         }
@@ -229,6 +253,10 @@ export const notificationService = {
     });
 
     for (const link of caregivers) {
+      if (!link.caregiverId || !link.caregiver) {
+        continue;
+      }
+
       const title = "Missed dose alert";
       const body = `${reminder.patient.fullName} missed ${reminder.medicine.name}.`;
 
@@ -256,5 +284,65 @@ export const notificationService = {
     }
 
     return caregivers.length;
+  },
+
+  async sendCaregiverConfirmationAlert(input: {
+    reminderId: string;
+    senderUserId: string;
+    action: "TAKEN" | "SKIPPED";
+  }) {
+    const reminder = await prisma.reminderQueue.findUnique({
+      where: { id: input.reminderId },
+      include: {
+        patient: true,
+        medicine: true
+      }
+    });
+
+    if (!reminder) {
+      throw new AppError("Reminder not found", 404, "REMINDER_NOT_FOUND");
+    }
+
+    const caregivers = await prisma.caregiver.findMany({
+      where: {
+        patientId: reminder.patientId,
+        status: "ACTIVE",
+        canReceiveAlerts: true
+      },
+      include: {
+        caregiver: true
+      }
+    });
+
+    let sent = 0;
+
+    for (const link of caregivers) {
+      if (!link.caregiverId || !link.caregiver) {
+        continue;
+      }
+
+      const title = "Dose confirmation";
+      const actionText = input.action === "TAKEN" ? "taken" : "skipped";
+      const body = `${reminder.patient.fullName} marked ${reminder.medicine.name} as ${actionText}.`;
+
+      const delivered = await sendSmsToUser({
+        userId: link.caregiverId,
+        phone: link.caregiver.phone,
+        reminderId: reminder.id,
+        caregiverId: link.id,
+        senderUserId: input.senderUserId,
+        title,
+        body
+      });
+
+      if (delivered) {
+        sent += 1;
+      }
+    }
+
+    return {
+      sent,
+      status: sent > 0 ? "SENT" : "FAILED"
+    } as const;
   }
 };

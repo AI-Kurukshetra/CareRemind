@@ -1,4 +1,5 @@
 import { PrismaClient } from "@prisma/client";
+import bcrypt from "bcryptjs";
 
 const prisma = new PrismaClient();
 
@@ -20,6 +21,25 @@ export async function createScheduleForMedicine(
       timezone: "UTC",
       isActive: true,
       timesOfDay: ["09:00"]
+    }
+  });
+}
+
+export async function createUserForLogin(input: {
+  email: string;
+  password: string;
+  fullName?: string;
+}) {
+  const passwordHash = await bcrypt.hash(input.password, 12);
+
+  return prisma.user.create({
+    data: {
+      fullName: input.fullName ?? "Playwright Login User",
+      email: input.email,
+      passwordHash,
+      timezone: "UTC",
+      role: "PATIENT",
+      status: "ACTIVE"
     }
   });
 }

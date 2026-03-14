@@ -4,6 +4,9 @@ export const authRepository = {
   findUserByEmail(email: string) {
     return prisma.user.findUnique({ where: { email } });
   },
+  findUserByPhone(phone: string) {
+    return prisma.user.findUnique({ where: { phone } });
+  },
   createUser(data: {
     fullName: string;
     email: string;

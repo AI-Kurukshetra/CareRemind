@@ -58,7 +58,16 @@ describe("medicine routes", () => {
         name: "Metformin",
         dosage: "500mg",
         startDate: "2026-03-14T10:00:00.000Z",
-        status: "ACTIVE"
+        status: "ACTIVE",
+        schedule: {
+          type: "DAILY",
+          frequencyPerDay: 1,
+          daysOfWeek: [],
+          timesOfDay: ["09:00"],
+          startDate: "2026-03-14T10:00:00.000Z",
+          timezone: "UTC"
+        },
+        prescriptionImages: []
       })
     });
 

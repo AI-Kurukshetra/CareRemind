@@ -17,3 +17,9 @@ export type ReminderInput = {
   retryCount?: number;
   metadata?: Record<string, unknown>;
 };
+
+export type ReminderActionInput = {
+  action: "TAKEN" | "SKIPPED" | "SNOOZED";
+  note?: string;
+  snoozeMinutes?: number;
+};

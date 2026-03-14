@@ -18,10 +18,41 @@ export const medicineService = {
         dosage: input.dosage,
         instructions: input.instructions,
         notes: input.notes,
-        prescriptionImageUrl: input.prescriptionImageUrl,
+        prescriptionImageUrl: input.prescriptionImages[0]?.dataUrl,
         startDate: input.startDate,
         endDate: input.endDate,
-        status: input.status
+        status: input.status,
+        schedules: {
+          create: {
+            type: input.schedule.type,
+            frequencyPerDay: input.schedule.frequencyPerDay,
+            intervalHours: input.schedule.intervalHours,
+            daysOfWeek: input.schedule.daysOfWeek,
+            timesOfDay: input.schedule.timesOfDay,
+            startDate: input.schedule.startDate,
+            endDate: input.schedule.endDate,
+            timezone: input.schedule.timezone,
+            isActive: input.schedule.isActive ?? true,
+            pushEnabled: input.schedule.pushEnabled ?? true,
+            smsEnabled: input.schedule.smsEnabled ?? true,
+            confirmationRequired: input.schedule.confirmationRequired ?? true,
+            caregiverConfirmationSms:
+              input.schedule.caregiverConfirmationSms ?? true,
+            snoozeMinutes: input.schedule.snoozeMinutes ?? 10
+          }
+        },
+        prescriptionImages: {
+          create: input.prescriptionImages.map((image) => ({
+            fileName: image.fileName,
+            contentType: image.contentType,
+            sizeBytes: image.sizeBytes,
+            dataUrl: image.dataUrl
+          }))
+        }
+      },
+      include: {
+        schedules: true,
+        prescriptionImages: true
       }
     });
   },
@@ -33,9 +64,70 @@ export const medicineService = {
       throw new AppError("Medication not found", 404, "MEDICATION_NOT_FOUND");
     }
 
-    return prisma.medicine.update({
-      where: { id },
-      data: input
+    return prisma.$transaction(async (tx) => {
+      if (input.schedule) {
+        await tx.medicineSchedule.deleteMany({
+          where: { medicineId: id }
+        });
+      }
+
+      if (input.prescriptionImages) {
+        await tx.prescriptionImage.deleteMany({
+          where: { medicineId: id }
+        });
+      }
+
+      return tx.medicine.update({
+        where: { id },
+        data: {
+          name: input.name,
+          genericName: input.genericName,
+          dosage: input.dosage,
+          instructions: input.instructions,
+          notes: input.notes,
+          startDate: input.startDate,
+          endDate: input.endDate,
+          status: input.status,
+          prescriptionImageUrl:
+            input.prescriptionImages?.[0]?.dataUrl ?? medication.prescriptionImageUrl,
+          schedules: input.schedule
+            ? {
+                create: {
+                  type: input.schedule.type,
+                  frequencyPerDay: input.schedule.frequencyPerDay,
+                  intervalHours: input.schedule.intervalHours,
+                  daysOfWeek: input.schedule.daysOfWeek,
+                  timesOfDay: input.schedule.timesOfDay,
+                  startDate: input.schedule.startDate,
+                  endDate: input.schedule.endDate,
+                  timezone: input.schedule.timezone,
+                  isActive: input.schedule.isActive ?? true,
+                  pushEnabled: input.schedule.pushEnabled ?? true,
+                  smsEnabled: input.schedule.smsEnabled ?? true,
+                  confirmationRequired:
+                    input.schedule.confirmationRequired ?? true,
+                  caregiverConfirmationSms:
+                    input.schedule.caregiverConfirmationSms ?? true,
+                  snoozeMinutes: input.schedule.snoozeMinutes ?? 10
+                }
+              }
+            : undefined,
+          prescriptionImages: input.prescriptionImages
+            ? {
+                create: input.prescriptionImages.map((image) => ({
+                  fileName: image.fileName,
+                  contentType: image.contentType,
+                  sizeBytes: image.sizeBytes,
+                  dataUrl: image.dataUrl
+                }))
+              }
+            : undefined
+        },
+        include: {
+          schedules: true,
+          prescriptionImages: true
+        }
+      });
     });
   },
 

@@ -105,6 +105,12 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum PaymentMethodType {
+  CARD
+  UPI
+  BANK_TRANSFER
+}
+
 model User {
   id                    String         @id @default(uuid()) @db.Uuid
   fullName              String         @db.VarChar(150)
@@ -115,6 +121,7 @@ model User {
   role                  UserRole
   status                UserStatus     @default(ACTIVE)
   lastLoginAt           DateTime?
+  deactivatedAt         DateTime?
   createdAt             DateTime       @default(now())
   updatedAt             DateTime       @updatedAt
   medicines             Medicine[]
@@ -132,6 +139,7 @@ model User {
 
   @@index([role, status])
   @@index([status, createdAt])
+  @@index([fullName])
   @@map("users")
 }
 
@@ -151,13 +159,30 @@ model Medicine {
   updatedAt            DateTime           @updatedAt
   user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
   schedules            MedicineSchedule[]
+  prescriptionImages   PrescriptionImage[]
   reminderQueue        ReminderQueue[]
   medicationLogs       MedicationLog[]
 
   @@index([userId, status])
   @@index([userId, startDate])
   @@index([name])
+  @@index([genericName])
   @@map("medicines")
+}
+
+model PrescriptionImage {
+  id          String   @id @default(uuid()) @db.Uuid
+  medicineId  String   @db.Uuid
+  fileName    String   @db.VarChar(255)
+  contentType String   @db.VarChar(100)
+  sizeBytes   Int
+  dataUrl     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  medicine    Medicine @relation(fields: [medicineId], references: [id], onDelete: Cascade)
+
+  @@index([medicineId, createdAt])
+  @@map("prescription_images")
 }
 
 model MedicineSchedule {
@@ -172,6 +197,11 @@ model MedicineSchedule {
   endDate         DateTime?
   timezone        String          @default("UTC") @db.VarChar(64)
   isActive        Boolean         @default(true)
+  pushEnabled     Boolean         @default(true)
+  smsEnabled      Boolean         @default(true)
+  confirmationRequired Boolean    @default(true)
+  caregiverConfirmationSms Boolean @default(true)
+  snoozeMinutes   Int             @default(10)
   createdAt       DateTime        @default(now())
   updatedAt       DateTime        @updatedAt
   medicine        Medicine        @relation(fields: [medicineId], references: [id], onDelete: Cascade)
@@ -194,6 +224,7 @@ model ReminderQueue {
   respondedAt         DateTime?
   escalatedAt         DateTime?
   caregiverAlertAt    DateTime?
+  confirmationAlertSentAt DateTime?
   status              ReminderStatus  @default(PENDING)
   retryCount          Int             @default(0)
   metadata            Json?
@@ -207,6 +238,7 @@ model ReminderQueue {
 
   @@unique([scheduleId, originalScheduledFor])
   @@index([patientId, status, scheduledFor])
+  @@index([patientId, originalScheduledFor])
   @@index([medicineId, scheduledFor])
   @@index([status, scheduledFor])
   @@map("reminder_queue")
@@ -231,6 +263,7 @@ model MedicationLog {
   actionBy       User                @relation("MedicationLogActor", fields: [actionByUserId], references: [id], onDelete: Restrict)
 
   @@index([patientId, createdAt])
+  @@index([patientId, status, createdAt])
   @@index([medicineId, createdAt])
   @@index([reminderId])
   @@index([status, createdAt])
@@ -240,8 +273,13 @@ model MedicationLog {
 model Caregiver {
   id               String           @id @default(uuid()) @db.Uuid
   patientId        String           @db.Uuid
-  caregiverId      String           @db.Uuid
+  caregiverId      String?          @db.Uuid
+  inviteName       String           @db.VarChar(150)
+  invitePhone      String           @db.VarChar(20)
+  inviteAge        Int
   relationship     String?          @db.VarChar(100)
+  inviteToken      String?          @unique @db.VarChar(120)
+  inviteExpiresAt  DateTime?
   canViewReminders Boolean          @default(true)
   canViewHistory   Boolean          @default(true)
   canReceiveAlerts Boolean          @default(true)
@@ -252,10 +290,11 @@ model Caregiver {
   createdAt        DateTime         @default(now())
   updatedAt        DateTime         @updatedAt
   patient          User             @relation("PatientCaregivers", fields: [patientId], references: [id], onDelete: Cascade)
-  caregiver        User             @relation("CaregiverPatients", fields: [caregiverId], references: [id], onDelete: Cascade)
+  caregiver        User?            @relation("CaregiverPatients", fields: [caregiverId], references: [id], onDelete: Cascade)
   notifications    Notification[]
 
   @@unique([patientId, caregiverId])
+  @@unique([patientId, invitePhone])
   @@index([patientId, status])
   @@index([caregiverId, status])
   @@map("caregivers")
@@ -356,6 +395,10 @@ model Payment {
   currency          String         @default("USD") @db.VarChar(10)
   provider          String         @db.VarChar(100)
   providerPaymentId String?        @unique @db.VarChar(150)
+  gatewayReference  String?        @db.VarChar(150)
+  methodType        PaymentMethodType?
+  methodLabel       String?        @db.VarChar(100)
+  receiptEmail      String?        @db.VarChar(255)
   status            PaymentStatus  @default(PENDING)
   paidAt            DateTime?
   refundedAt        DateTime?

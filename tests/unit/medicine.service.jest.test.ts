@@ -3,6 +3,9 @@ const mockFindById = jest.fn();
 const mockMedicineCreate = jest.fn();
 const mockMedicineUpdate = jest.fn();
 const mockMedicineDelete = jest.fn();
+const mockScheduleDeleteMany = jest.fn();
+const mockPrescriptionImageDeleteMany = jest.fn();
+const mockTransaction = jest.fn();
 
 jest.mock("@/modules/medicines/medicine.repository", () => ({
   medicineRepository: {
@@ -13,10 +16,17 @@ jest.mock("@/modules/medicines/medicine.repository", () => ({
 
 jest.mock("@/lib/prisma/client", () => ({
   prisma: {
+    $transaction: mockTransaction,
     medicine: {
       create: mockMedicineCreate,
       update: mockMedicineUpdate,
       delete: mockMedicineDelete
+    },
+    medicineSchedule: {
+      deleteMany: mockScheduleDeleteMany
+    },
+    prescriptionImage: {
+      deleteMany: mockPrescriptionImageDeleteMany
     }
   }
 }));
@@ -26,6 +36,19 @@ import { medicineService } from "@/modules/medicines/medicine.service";
 describe("medicineService", () => {
   beforeEach(() => {
     jest.clearAllMocks();
+    mockTransaction.mockImplementation(async (callback: (tx: unknown) => unknown) =>
+      callback({
+        medicine: {
+          update: mockMedicineUpdate
+        },
+        medicineSchedule: {
+          deleteMany: mockScheduleDeleteMany
+        },
+        prescriptionImage: {
+          deleteMany: mockPrescriptionImageDeleteMany
+        }
+      })
+    );
   });
 
   it("creates a medication for the authenticated user", async () => {
@@ -37,10 +60,25 @@ describe("medicineService", () => {
       dosage: "500mg",
       instructions: "After breakfast",
       notes: "Monitor sugar",
-      prescriptionImageUrl: "https://example.com/rx.png",
       startDate: new Date("2026-03-14T10:00:00.000Z"),
       endDate: new Date("2026-04-14T10:00:00.000Z"),
-      status: "ACTIVE"
+      status: "ACTIVE",
+      schedule: {
+        type: "DAILY",
+        frequencyPerDay: 1,
+        daysOfWeek: [],
+        timesOfDay: ["09:00"],
+        startDate: new Date("2026-03-14T10:00:00.000Z"),
+        timezone: "UTC"
+      },
+      prescriptionImages: [
+        {
+          fileName: "rx.png",
+          contentType: "image/png",
+          sizeBytes: 1024,
+          dataUrl: "data:image/png;base64,abc"
+        }
+      ]
     });
 
     expect(mockMedicineCreate).toHaveBeenCalledWith({
@@ -48,8 +86,13 @@ describe("medicineService", () => {
         userId: "user-1",
         name: "Metformin",
         dosage: "500mg",
-        status: "ACTIVE"
-      })
+        status: "ACTIVE",
+        prescriptionImageUrl: "data:image/png;base64,abc"
+      }),
+      include: {
+        schedules: true,
+        prescriptionImages: true
+      }
     });
   });
 
@@ -59,9 +102,14 @@ describe("medicineService", () => {
 
     await medicineService.update("med-1", "user-1", { dosage: "850mg" });
 
+    expect(mockTransaction).toHaveBeenCalled();
     expect(mockMedicineUpdate).toHaveBeenCalledWith({
       where: { id: "med-1" },
-      data: { dosage: "850mg" }
+      data: expect.objectContaining({ dosage: "850mg" }),
+      include: {
+        schedules: true,
+        prescriptionImages: true
+      }
     });
   });
 
